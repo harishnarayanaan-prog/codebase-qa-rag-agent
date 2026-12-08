@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=75.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "codeqa"
+version = "0.1.0"
+description = "Offline, read-only codebase QA RAG agent with AST chunking, hybrid retrieval, and precise citations."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic==2.14.4",
+    "numpy==2.5.5",
+    "typer==0.29.3",
+    "httpx==0.29.0",
+]
+
+[project.optional-dependencies]
+api = [
+    "fastapi==0.165.2",
+]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+    "fastapi==0.165.2",
+]
+
+[project.scripts]
+codeqa = "codeqa.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B", "SIM"]
+ignore = ["B008"]
