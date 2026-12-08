@@ -1,0 +1,82 @@
+[
+  {
+    "question": "where is TokenExpiredError defined",
+    "expected_file": "auth.py",
+    "expected_symbol": "TokenExpiredError"
+  },
+  {
+    "question": "how does PasswordHasher.hash_password compute a salted digest",
+    "expected_file": "auth.py",
+    "expected_symbol": "PasswordHasher.hash_password"
+  },
+  {
+    "question": "how does verify_password compare hashes in constant time",
+    "expected_file": "auth.py",
+    "expected_symbol": "PasswordHasher.verify_password"
+  },
+  {
+    "question": "where is verify_token implemented to check session expiry",
+    "expected_file": "auth.py",
+    "expected_symbol": "verify_token"
+  },
+  {
+    "question": "where is AppConfig defined",
+    "expected_file": "config.py",
+    "expected_symbol": "AppConfig"
+  },
+  {
+    "question": "how does parse_env_bool convert truthy strings",
+    "expected_file": "config.py",
+    "expected_symbol": "parse_env_bool"
+  },
+  {
+    "question": "where is load_config defined for key value lines",
+    "expected_file": "config.py",
+    "expected_symbol": "load_config"
+  },
+  {
+    "question": "where is LRUCache defined",
+    "expected_file": "cache.py",
+    "expected_symbol": "LRUCache"
+  },
+  {
+    "question": "how does LRUCache.get mark an item as recently used",
+    "expected_file": "cache.py",
+    "expected_symbol": "LRUCache.get"
+  },
+  {
+    "question": "how does LRUCache.put evict the oldest entry when full",
+    "expected_file": "cache.py",
+    "expected_symbol": "LRUCache.put"
+  },
+  {
+    "question": "where is transform_row defined to normalize dictionary keys",
+    "expected_file": "pipeline.py",
+    "expected_symbol": "transform_row"
+  },
+  {
+    "question": "how does DataPipeline.ingest_records append cleaned rows",
+    "expected_file": "pipeline.py",
+    "expected_symbol": "DataPipeline.ingest_records"
+  },
+  {
+    "question": "where is export_summary defined on DataPipeline",
+    "expected_file": "pipeline.py",
+    "expected_symbol": "DataPipeline.export_summary"
+  },
+  {
+    "question": "how is exponential backoff delay calculated for retries",
+    "expected_file": "scheduler.py",
+    "expected_symbol": "compute_backoff_delay"
+  },
+  {
+    "question": "where is register_job implemented in JobRunner",
+    "expected_file": "scheduler.py",
+    "expected_symbol": "JobRunner.register_job"
+  },
+  {
+    "question": "how does JobRunner.run_all execute registered callbacks",
+    "expected_file": "scheduler.py",
+    "expected_symbol": "JobRunner.run_all"
+  }
+]
