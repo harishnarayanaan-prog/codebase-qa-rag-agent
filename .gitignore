@@ -31,3 +31,10 @@ htmlcov/
 # IDE
 .vscode/
 .idea/
+
+# Added by security hygiene pass
+node_modules/
+*.db
+*.sqlite
+*.sqlite3
+coverage/
