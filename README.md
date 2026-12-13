@@ -50,8 +50,10 @@ Optional FastAPI server (requires running outside a network-restricted sandbox):
 ## Verification & Evaluation
 
 - **Lint**: `.\.venv\Scripts\python.exe -m ruff check src tests` -> `All checks passed!`
-- **Tests & Coverage**: `.\.venv\Scripts\python.exe -m pytest -v -rs --cov=codeqa --cov-report=term-missing` -> **59 passed, 1 skipped** (the OS symlink/`mklink /J` test skipped inside the sandbox due to `Access is denied`; link-escape logic is also unit-tested via monkeypatch), **92% total coverage**.
-- **Synthetic Retrieval Evaluation** (`extractive retriever, small synthetic sample repo; not a general benchmark` — 16 questions over `examples/sample_repo/`): `hit@1 = 1.0`, `hit@3 = 1.0`, `MRR = 1.0`.
+- **Tests & Coverage**: `.\.venv\Scripts\python.exe -m pytest -q --cov=codeqa --cov-report=term-missing` -> **73 passed** outside the sandbox (real OS symlink/`mklink /J` test passes outside the sandbox; skipped inside sandbox due to `Access is denied`), **94% total coverage** (`scanner.py` **90%**).
+- **Synthetic Retrieval Evaluation** (`extractive retriever, small synthetic sample repo; not a general benchmark`):
+  - Easy smoke set (`examples/sample_repo/`, 16 queries): `hit@1 = 1.0000`, `hit@3 = 1.0000`, `MRR = 1.0000`.
+  - Hard set (`examples/sample_repo_v2/`, 21 paraphrased/behavioural + 7 unanswerable queries): `hit@1 = 0.5238` (`[0.3333, 0.7143]`), `hit@3 = 0.8571` (`[0.7143, 1.0000]`), `MRR = 0.6825` (`[0.5238, 0.8333]`), unanswerable refusal rate `0.4286` (`3/7`, `[0.1429, 0.8571]`). See [docs/evaluation.md](docs/evaluation.md).
 
 ## Documentation
 - [Architecture](docs/architecture.md)

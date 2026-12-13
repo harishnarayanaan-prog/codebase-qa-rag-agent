@@ -16,7 +16,7 @@
 | Directory scanner (`.gitignore`, built-in excludes, binaries, size limit) | Unit-test verified, Lint verified | `tests/test_scanner_and_safety.py` |
 | Traversal refusal (`resolve_safe_path`) | Unit-test verified, Lint verified | `test_scanner_refuses_path_traversal` |
 | Symlink / junction escape guard (unit-mocked link check) | Unit-test verified, Lint verified | `test_scanner_link_guard_blocks_external_target_unit` |
-| OS symlink / `mklink /J` escape test | Not verified (skipped in sandbox) | `test_scanner_does_not_follow_links_outside_root` (skipped: `Access is denied`) |
+| OS symlink / `mklink /J` escape test | Integration-test verified (outside sandbox); skipped in sandbox (`Access is denied`) | `test_scanner_does_not_follow_links_outside_root` |
 | Secret file exclusion & chunk secret redaction | Unit-test verified, Lint verified | `tests/test_scanner_and_safety.py` |
 | Read-only guarantee (never imports/executes indexed code) | Integration-test verified, Lint verified | `test_tool_never_imports_or_executes_indexed_code` |
 | Prompt-injection resistance (treated as untrusted data) | Unit-test verified, Mock-verified, Lint verified | `test_prompt_injection_and_secret_redaction_in_stored_chunks`, `test_llm_provider_wraps_chunks_as_untrusted_data_mocked` |
@@ -28,5 +28,5 @@
 | Static `explain` & heuristic `untested` | Unit-test verified, Lint verified | `tests/test_analyzer_and_cli.py` |
 | CLI (`index`, `ask`, `explain`, `untested`, `stats`) & exit codes | Integration-test verified, Lint verified | `tests/test_analyzer_and_cli.py` |
 | Optional FastAPI wrapper (`/api/health`, `/api/index`, `/api/ask`, Vite CORS) | Integration-test verified (in-process ASGI), Lint verified | `tests/test_api.py` |
-| Retrieval evaluation harness (`examples/sample_repo`, 16 questions) | Integration-test verified, Lint verified | `tests/test_evaluation.py`, `docs/evaluation.md` |
+| Retrieval evaluation harness (16 easy smoke + 28 hard w/ CIs & refusal) | Integration-test verified, Lint verified | `tests/test_evaluation.py`, `docs/evaluation.md` |
 | Tree-sitter multi-language chunking, live LLM run, sentence-transformers, web UI, Docker | Pending | Listed in roadmap |
