@@ -284,3 +284,64 @@ def test_prompt_injection_and_secret_redaction_in_stored_chunks(tmp_path: Path) 
     assert ans.provider_label == EXTRACTIVE_PROVIDER_LABEL
     assert ans.found is True
     assert ans.citations[0].file_path == "settings.py"
+
+
+@pytest.mark.parametrize(
+    ("rel_path", "content", "expected_present"),
+    [
+        pytest.param("sub/ignored.log", b"drop\n", False, id="nested-gitignore-drop"),
+        pytest.param("sub/keep.log", b"keep\n", True, id="nested-gitignore-negation"),
+        pytest.param("root_only.tmp", b"drop\n", False, id="anchored-gitignore-root"),
+        pytest.param("deep/dir/target.match", b"drop\n", False, id="doublestar-gitignore"),
+        pytest.param("logs/app.txt", b"drop\n", False, id="dir-only-gitignore"),
+        pytest.param(".git/config", b"core\n", False, id="excluded-git-dir"),
+        pytest.param("__pycache__/a.pyc", b"\x00\x01", False, id="excluded-pycache"),
+        pytest.param("empty.txt", b"", True, id="empty-file-non-binary"),
+        pytest.param("latin1.txt", b"caf\xe9\n", False, id="odd-encoding-non-utf8"),
+        pytest.param("binary.dat", b"abc\x00def", False, id="binary-nul-skipped"),
+        pytest.param("huge.py", b"x = 1\n" * 40, False, id="oversized-file-skipped"),
+    ],
+)
+def test_scanner_ignore_negation_encodings_and_limits(
+    tmp_path: Path, rel_path: str, content: bytes, expected_present: bool
+) -> None:
+    repo = tmp_path / "scan_repo"
+    repo.mkdir()
+    (repo / ".gitignore").write_text(
+        "# comment\n!\n/root_only.tmp\n**/target.match\nlogs/\n",
+        encoding="utf-8",
+    )
+    sub = repo / "sub"
+    sub.mkdir()
+    (sub / ".gitignore").write_text("*.log\n!keep.log\n", encoding="utf-8")
+
+    target = repo / rel_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(content)
+
+    scan = scan_repository(repo, max_file_bytes=64)
+    indexed_paths = {f.as_posix() for f in scan.files}
+    assert (rel_path in indexed_paths) is expected_present
+
+
+def test_scanner_unreadable_file_skipped_gracefully(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "perm_repo"
+    repo.mkdir()
+    good = repo / "ok.py"
+    good.write_text("x = 1\n", encoding="utf-8")
+    locked = repo / "locked.py"
+    locked.write_text("secret = 2\n", encoding="utf-8")
+
+    orig_open = Path.open
+
+    def guarded_open(self: Path, *args, **kwargs):
+        if self.name == "locked.py":
+            raise PermissionError("Access denied")
+        return orig_open(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", guarded_open)
+    scan = scan_repository(repo)
+    assert {f.as_posix() for f in scan.files} == {"ok.py"}
+    assert "locked.py" in scan.skipped
