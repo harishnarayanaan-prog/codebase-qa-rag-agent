@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import random
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from codeqa.answerer import DEFAULT_SCORE_THRESHOLD, ExtractiveAnswerProvider
 from codeqa.retriever import HybridRetriever
 from codeqa.store import index_repository, load_index
 
@@ -17,8 +19,9 @@ class EvalCase(BaseModel):
     """Single hand-written evaluation question and expected source target."""
 
     question: str
-    expected_file: str
-    expected_symbol: str
+    expected_file: str | None = None
+    expected_symbol: str | None = None
+    is_unanswerable: bool = False
 
 
 class EvalCaseResult(BaseModel):
@@ -26,6 +29,8 @@ class EvalCaseResult(BaseModel):
 
     question: str
     expected: str
+    is_unanswerable: bool = False
+    refused: bool = False
     top_3: list[str] = Field(default_factory=list)
     reciprocal_rank: float = 0.0
     hit_1: bool = False
@@ -37,10 +42,32 @@ class EvalMetrics(BaseModel):
 
     label: str = EVAL_BENCHMARK_LABEL
     total_questions: int
+    answerable_questions: int = 0
+    unanswerable_questions: int = 0
     hit_at_1: float
     hit_at_3: float
     mrr: float
+    hit_at_1_ci: list[float] = Field(default_factory=list)
+    hit_at_3_ci: list[float] = Field(default_factory=list)
+    mrr_ci: list[float] = Field(default_factory=list)
+    refusal_rate: float | None = None
+    refusal_rate_ci: list[float] = Field(default_factory=list)
     cases: list[EvalCaseResult] = Field(default_factory=list)
+
+
+def _bootstrap_ci(values: list[float], seed: int = 42, n_boot: int = 1000) -> list[float]:
+    if not values:
+        return []
+    rng = random.Random(seed)
+    n = len(values)
+    means: list[float] = []
+    for _ in range(n_boot):
+        sample = [values[rng.randrange(n)] for _ in range(n)]
+        means.append(sum(sample) / n)
+    means.sort()
+    lo = means[int(0.025 * n_boot)]
+    hi = means[min(n_boot - 1, int(0.975 * n_boot))]
+    return [round(lo, 4), round(hi, 4)]
 
 
 def load_eval_cases(questions_path: Path) -> list[EvalCase]:
@@ -63,21 +90,36 @@ def evaluate_retrieval(
 
     _, chunks = load_index(repo_path)
     retriever = HybridRetriever(chunks)
+    answerer = ExtractiveAnswerProvider(score_threshold=DEFAULT_SCORE_THRESHOLD)
 
-    hit_1_count = 0
-    hit_3_count = 0
-    rr_sum = 0.0
+    hit1_vals: list[float] = []
+    hit3_vals: list[float] = []
+    rr_vals: list[float] = []
+    refusal_vals: list[float] = []
     case_results: list[EvalCaseResult] = []
 
     for case in cases:
         results = retriever.retrieve(case.question, top_k=3)
-        rank_found = 0
-        top_3_labels: list[str] = []
+        ans = answerer.answer(case.question, results)
+        refused = not ans.found
+        top_3_labels = [f"{r.chunk.file_path}::{r.chunk.qualified_name}" for r in results]
 
+        if case.is_unanswerable:
+            refusal_vals.append(1.0 if refused else 0.0)
+            case_results.append(
+                EvalCaseResult(
+                    question=case.question,
+                    expected="UNANSWERABLE",
+                    is_unanswerable=True,
+                    refused=refused,
+                    top_3=top_3_labels,
+                )
+            )
+            continue
+
+        rank_found = 0
         for rank, res in enumerate(results, start=1):
             c = res.chunk
-            label = f"{c.file_path}::{c.qualified_name}"
-            top_3_labels.append(label)
             if rank_found == 0 and c.file_path == case.expected_file and (
                 c.qualified_name == case.expected_symbol or c.symbol == case.expected_symbol
             ):
@@ -86,16 +128,16 @@ def evaluate_retrieval(
         rr = 1.0 / rank_found if rank_found > 0 else 0.0
         hit1 = rank_found == 1
         hit3 = 1 <= rank_found <= 3
-        if hit1:
-            hit_1_count += 1
-        if hit3:
-            hit_3_count += 1
-        rr_sum += rr
+        hit1_vals.append(1.0 if hit1 else 0.0)
+        hit3_vals.append(1.0 if hit3 else 0.0)
+        rr_vals.append(rr)
 
         case_results.append(
             EvalCaseResult(
                 question=case.question,
                 expected=f"{case.expected_file}::{case.expected_symbol}",
+                is_unanswerable=False,
+                refused=refused,
                 top_3=top_3_labels,
                 reciprocal_rank=round(rr, 4),
                 hit_1=hit1,
@@ -103,12 +145,20 @@ def evaluate_retrieval(
             )
         )
 
-    total = len(cases)
+    n_ans = len(hit1_vals)
+    n_unans = len(refusal_vals)
     return EvalMetrics(
         label=EVAL_BENCHMARK_LABEL,
-        total_questions=total,
-        hit_at_1=round(hit_1_count / total, 4),
-        hit_at_3=round(hit_3_count / total, 4),
-        mrr=round(rr_sum / total, 4),
+        total_questions=len(cases),
+        answerable_questions=n_ans,
+        unanswerable_questions=n_unans,
+        hit_at_1=round(sum(hit1_vals) / n_ans, 4) if n_ans else 0.0,
+        hit_at_3=round(sum(hit3_vals) / n_ans, 4) if n_ans else 0.0,
+        mrr=round(sum(rr_vals) / n_ans, 4) if n_ans else 0.0,
+        hit_at_1_ci=_bootstrap_ci(hit1_vals),
+        hit_at_3_ci=_bootstrap_ci(hit3_vals),
+        mrr_ci=_bootstrap_ci(rr_vals),
+        refusal_rate=round(sum(refusal_vals) / n_unans, 4) if n_unans else None,
+        refusal_rate_ci=_bootstrap_ci(refusal_vals),
         cases=case_results,
     )
