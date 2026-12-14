@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Protocol
 
@@ -11,7 +12,85 @@ import httpx
 from codeqa.models import Answer, Citation, RetrievalResult
 
 EXTRACTIVE_PROVIDER_LABEL = "extractive, no LLM"
-DEFAULT_SCORE_THRESHOLD = 0.14
+V1_SCORE_THRESHOLD = 0.14
+DEFAULT_SCORE_THRESHOLD = 0.38  # v2 calibrated on DEV (eval_questions_hard.json)
+_STOPWORDS = frozenset(
+    {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "do",
+        "does",
+        "for",
+        "from",
+        "how",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "of",
+        "on",
+        "or",
+        "that",
+        "the",
+        "this",
+        "to",
+        "what",
+        "when",
+        "where",
+        "which",
+        "who",
+        "why",
+        "with",
+    }
+)
+_WORD_RE = re.compile(r"[a-z0-9_]+")
+
+
+def query_chunk_lexical_overlap(question: str, result: RetrievalResult) -> int:
+    """Count distinct non-stopword query tokens appearing in the top chunk's text/symbol/path."""
+    q_tokens = {t for t in _WORD_RE.findall(question.lower()) if t not in _STOPWORDS and len(t) > 1}
+    if not q_tokens:
+        return 0
+    chunk = result.chunk
+    haystack = (
+        f"{chunk.file_path} {chunk.qualified_name} "
+        f"{chunk.signature} {chunk.docstring} {chunk.content}"
+    ).lower()
+    c_tokens = set(_WORD_RE.findall(haystack))
+    return len(q_tokens & c_tokens)
+
+
+def should_refuse(
+    question: str,
+    results: list[RetrievalResult],
+    *,
+    score_threshold: float = DEFAULT_SCORE_THRESHOLD,
+    margin_threshold: float = 0.0,
+    min_lexical_overlap: int = 0,
+) -> bool:
+    """Return True when retrieved results are too weak/ambiguous to answer safely."""
+    if not results:
+        return True
+    top1 = results[0]
+    if top1.score < score_threshold:
+        return True
+    if (
+        margin_threshold > 0.0
+        and len(results) >= 2
+        and (top1.score - results[1].score) < margin_threshold
+    ):
+        return True
+    return (
+        min_lexical_overlap > 0
+        and query_chunk_lexical_overlap(question, top1) < min_lexical_overlap
+    )
 
 
 class AnswerProvider(Protocol):
@@ -45,12 +124,24 @@ class ExtractiveAnswerProvider:
 
     label: str = EXTRACTIVE_PROVIDER_LABEL
 
-    def __init__(self, score_threshold: float = DEFAULT_SCORE_THRESHOLD) -> None:
+    def __init__(
+        self,
+        score_threshold: float = DEFAULT_SCORE_THRESHOLD,
+        margin_threshold: float = 0.0,
+        min_lexical_overlap: int = 0,
+    ) -> None:
         self.score_threshold = score_threshold
+        self.margin_threshold = margin_threshold
+        self.min_lexical_overlap = min_lexical_overlap
 
     def answer(self, question: str, results: list[RetrievalResult]) -> Answer:
-        relevant = [r for r in results if r.score >= self.score_threshold]
-        if not relevant:
+        if should_refuse(
+            question,
+            results,
+            score_threshold=self.score_threshold,
+            margin_threshold=self.margin_threshold,
+            min_lexical_overlap=self.min_lexical_overlap,
+        ):
             return Answer(
                 question=question,
                 answer_text=f"No relevant code found ({self.label}).",
@@ -58,6 +149,7 @@ class ExtractiveAnswerProvider:
                 found=False,
                 citations=[],
             )
+        relevant = [r for r in results if r.score >= self.score_threshold] or results[:1]
 
         citations = [_build_citation(r) for r in relevant]
         lines = [f"Extractive matches ({self.label}):"]
@@ -201,11 +293,7 @@ def create_answer_provider(
         or env_vars.get("CODEQA_LLM_BASE_URL")
         or "https://api.openai.com/v1"
     )
-    model = (
-        os.environ.get("CODEQA_LLM_MODEL")
-        or env_vars.get("CODEQA_LLM_MODEL")
-        or "gpt-4o-mini"
-    )
+    model = os.environ.get("CODEQA_LLM_MODEL") or env_vars.get("CODEQA_LLM_MODEL") or "gpt-4o-mini"
     return OpenAICompatibleAnswerProvider(
         api_key=api_key,
         base_url=base_url,

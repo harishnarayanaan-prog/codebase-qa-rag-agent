@@ -52,6 +52,8 @@ class EvalMetrics(BaseModel):
     mrr_ci: list[float] = Field(default_factory=list)
     refusal_rate: float | None = None
     refusal_rate_ci: list[float] = Field(default_factory=list)
+    false_refusal_rate: float | None = None
+    false_refusal_rate_ci: list[float] = Field(default_factory=list)
     cases: list[EvalCaseResult] = Field(default_factory=list)
 
 
@@ -80,8 +82,12 @@ def evaluate_retrieval(
     repo_path: Path,
     cases: list[EvalCase],
     index_if_missing: bool = True,
+    *,
+    score_threshold: float = DEFAULT_SCORE_THRESHOLD,
+    margin_threshold: float = 0.0,
+    min_lexical_overlap: int = 0,
 ) -> EvalMetrics:
-    """Run retrieval evaluation on repo_path and compute hit@1, hit@3, and MRR."""
+    """Run retrieval evaluation on repo_path and compute hit@1, hit@3, MRR, and refusal rates."""
     if not cases:
         raise ValueError("Evaluation cases must not be empty.")
 
@@ -90,12 +96,17 @@ def evaluate_retrieval(
 
     _, chunks = load_index(repo_path)
     retriever = HybridRetriever(chunks)
-    answerer = ExtractiveAnswerProvider(score_threshold=DEFAULT_SCORE_THRESHOLD)
+    answerer = ExtractiveAnswerProvider(
+        score_threshold=score_threshold,
+        margin_threshold=margin_threshold,
+        min_lexical_overlap=min_lexical_overlap,
+    )
 
     hit1_vals: list[float] = []
     hit3_vals: list[float] = []
     rr_vals: list[float] = []
     refusal_vals: list[float] = []
+    false_refusal_vals: list[float] = []
     case_results: list[EvalCaseResult] = []
 
     for case in cases:
@@ -120,8 +131,10 @@ def evaluate_retrieval(
         rank_found = 0
         for rank, res in enumerate(results, start=1):
             c = res.chunk
-            if rank_found == 0 and c.file_path == case.expected_file and (
-                c.qualified_name == case.expected_symbol or c.symbol == case.expected_symbol
+            if (
+                rank_found == 0
+                and c.file_path == case.expected_file
+                and (c.qualified_name == case.expected_symbol or c.symbol == case.expected_symbol)
             ):
                 rank_found = rank
 
@@ -131,6 +144,7 @@ def evaluate_retrieval(
         hit1_vals.append(1.0 if hit1 else 0.0)
         hit3_vals.append(1.0 if hit3 else 0.0)
         rr_vals.append(rr)
+        false_refusal_vals.append(1.0 if refused else 0.0)
 
         case_results.append(
             EvalCaseResult(
@@ -160,5 +174,7 @@ def evaluate_retrieval(
         mrr_ci=_bootstrap_ci(rr_vals),
         refusal_rate=round(sum(refusal_vals) / n_unans, 4) if n_unans else None,
         refusal_rate_ci=_bootstrap_ci(refusal_vals),
+        false_refusal_rate=round(sum(false_refusal_vals) / n_ans, 4) if n_ans else None,
+        false_refusal_rate_ci=_bootstrap_ci(false_refusal_vals),
         cases=case_results,
     )
