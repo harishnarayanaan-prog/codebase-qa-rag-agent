@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import random
 from pathlib import Path
 
@@ -55,6 +56,18 @@ class EvalMetrics(BaseModel):
     false_refusal_rate: float | None = None
     false_refusal_rate_ci: list[float] = Field(default_factory=list)
     cases: list[EvalCaseResult] = Field(default_factory=list)
+
+
+def wilson_ci(successes: int, total: int, z: float = 1.959963984540054) -> list[float]:
+    """Compute Wilson score 95% confidence interval for a binomial proportion."""
+    if total <= 0:
+        return []
+    p = successes / total
+    z2 = z * z
+    denom = 1.0 + z2 / total
+    center = (p + z2 / (2.0 * total)) / denom
+    half = (z / denom) * math.sqrt((p * (1.0 - p) + z2 / (4.0 * total)) / total)
+    return [round(max(0.0, center - half), 4), round(min(1.0, center + half), 4)]
 
 
 def _bootstrap_ci(values: list[float], seed: int = 42, n_boot: int = 1000) -> list[float]:
@@ -173,8 +186,8 @@ def evaluate_retrieval(
         hit_at_3_ci=_bootstrap_ci(hit3_vals),
         mrr_ci=_bootstrap_ci(rr_vals),
         refusal_rate=round(sum(refusal_vals) / n_unans, 4) if n_unans else None,
-        refusal_rate_ci=_bootstrap_ci(refusal_vals),
+        refusal_rate_ci=wilson_ci(int(sum(refusal_vals)), n_unans),
         false_refusal_rate=round(sum(false_refusal_vals) / n_ans, 4) if n_ans else None,
-        false_refusal_rate_ci=_bootstrap_ci(false_refusal_vals),
+        false_refusal_rate_ci=wilson_ci(int(sum(false_refusal_vals)), n_ans),
         cases=case_results,
     )

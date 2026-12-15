@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from codeqa.answerer import should_refuse
-from codeqa.eval import evaluate_retrieval, load_eval_cases
+from codeqa.eval import evaluate_retrieval, load_eval_cases, wilson_ci
 from codeqa.models import Chunk, RetrievalResult
 
 
@@ -107,3 +107,18 @@ def test_eval_determinism_and_easy_set_not_worse(tmp_path: Path) -> None:
     r1 = evaluate_retrieval(hard_repo, final_cases)
     r2 = evaluate_retrieval(hard_repo, final_cases)
     assert r1.model_dump(exclude={"cases"}) == r2.model_dump(exclude={"cases"})
+
+
+@pytest.mark.parametrize(
+    ("k", "n", "exp_lo", "exp_hi"),
+    [
+        pytest.param(0, 20, 0.0, 0.1611, id="0_of_20"),
+        pytest.param(20, 20, 0.8389, 1.0, id="20_of_20"),
+        pytest.param(7, 10, 0.3968, 0.8922, id="7_of_10"),
+        pytest.param(1, 21, 0.0085, 0.2267, id="1_of_21"),
+    ],
+)
+def test_wilson_ci_known_values(k: int, n: int, exp_lo: float, exp_hi: float) -> None:
+    lo, hi = wilson_ci(k, n)
+    assert lo == pytest.approx(exp_lo, abs=1e-4)
+    assert hi == pytest.approx(exp_hi, abs=1e-4)
