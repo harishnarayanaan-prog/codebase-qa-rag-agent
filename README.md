@@ -49,11 +49,11 @@ Optional FastAPI server (requires running outside a network-restricted sandbox):
 
 ## Verification & Evaluation
 
-- **Lint**: `.\.venv\Scripts\python.exe -m ruff check src tests` -> `All checks passed!`
-- **Tests & Coverage**: `.\.venv\Scripts\python.exe -m pytest -q --cov=codeqa --cov-report=term-missing` -> **73 passed** outside the sandbox (real OS symlink/`mklink /J` test passes outside the sandbox; skipped inside sandbox due to `Access is denied`), **94% total coverage** (`scanner.py` **90%**).
+- **Lint**: `.\.venv\Scripts\python.exe -m ruff check .` -> `All checks passed!` (`examples/` excluded in `pyproject.toml`).
+- **Tests & Coverage**: `.\.venv\Scripts\python.exe -m pytest -q --cov=codeqa --cov-report=term-missing` -> **85 passed** outside the sandbox (real OS symlink/`mklink /J` test passes outside the sandbox; skipped inside sandbox due to `Access is denied`), **94% total coverage**.
 - **Synthetic Retrieval Evaluation** (`extractive retriever, small synthetic sample repo; not a general benchmark`):
   - Easy smoke set (`examples/sample_repo/`, 16 queries): `hit@1 = 1.0000`, `hit@3 = 1.0000`, `MRR = 1.0000`.
-  - Hard set (`examples/sample_repo_v2/`, 21 paraphrased/behavioural + 7 unanswerable queries): `hit@1 = 0.5238` (`[0.3333, 0.7143]`), `hit@3 = 0.8571` (`[0.7143, 1.0000]`), `MRR = 0.6825` (`[0.5238, 0.8333]`), unanswerable refusal rate `0.4286` (`3/7`, `[0.1429, 0.8571]`). See [docs/evaluation.md](docs/evaluation.md).
+  - Locked `hard_final` (`examples/sample_repo_v2/`, 20 paraphrased + 10 unanswerable queries, `thr=0.38`, evaluated ONCE): `hit@1 = 0.45` (`[0.2500, 0.6500]`), `hit@3 = 0.8500` (`[0.7000, 1.0000]`), `MRR = 0.62` (`0.6167 [0.4417, 0.7833]`), correct refusal `7/10` (`0.7000`, Wilson 95% CI `[0.3968, 0.8922]`), false refusal `0/20` (`0.0000`, Wilson 95% CI `[0.0000, 0.1611]`). Note that the lexical BM25/TF-IDF retriever is weak on paraphrases (`hit@1 = 0.45` when queries avoid exact symbol names). See [docs/evaluation.md](docs/evaluation.md).
 
 ## Documentation
 - [Architecture](docs/architecture.md)

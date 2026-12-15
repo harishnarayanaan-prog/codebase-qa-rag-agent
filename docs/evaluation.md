@@ -27,7 +27,7 @@
 | `hit@3` | `0.8571` | `[0.7143, 1.0000]` | Within top 3 |
 | `MRR` | `0.6825` | `[0.5238, 0.8333]` | Mean Reciprocal Rank |
 | Unanswerable questions | `7` | — | Out-of-scope queries |
-| Correct refusal rate | `0.4286` (`3/7`) | `[0.1429, 0.8571]` | 4/7 out-of-scope queries exceeded `score_threshold=0.14` |
+| Correct refusal rate | `0.4286` (`3/7`) | `[0.1582, 0.7495]` (Wilson 95% CI) | 4/7 out-of-scope queries exceeded `score_threshold=0.14` |
 
 ## 3. Refusal Calibration Protocol (v2 — Pre-Registered Before `hard_final` Run)
 - **DEV Set**: `examples/eval_questions_hard.json` (28 queries: 21 answerable, 7 unanswerable).
@@ -46,11 +46,11 @@
 
 > **Label**: `extractive retriever, small synthetic sample repo; not a general benchmark` (synthetic; no LLM used).
 
-| Split | `hit@1` (95% CI) | `hit@3` (95% CI) | `MRR` (95% CI) | Correct Refusal (95% CI) | False Refusal (95% CI) |
+| Split | `hit@1` (95% Boot CI) | `hit@3` (95% Boot CI) | `MRR` (95% Boot CI) | Correct Refusal (Wilson 95% CI) | False Refusal (Wilson 95% CI) |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| DEV v1 (history, `thr=0.14`, 28q) | `0.5238` `[0.3333, 0.7143]` | `0.8571` `[0.7143, 1.0000]` | `0.6825` `[0.5238, 0.8333]` | `0.4286` (`3/7`) `[0.1429, 0.8571]` | `0.0000` (`0/21`) |
-| DEV v2 (`thr=0.38`, 28q) | `0.5238` `[0.3333, 0.7143]` | `0.8571` `[0.7143, 1.0000]` | `0.6825` `[0.5238, 0.8333]` | `0.7143` (`5/7`) `[0.4286, 1.0000]` | `0.0476` (`1/21`) `[0.0000, 0.1429]` |
-| `hard_final` v2 (`thr=0.38`, 30q, evaluated ONCE) | `0.4500` `[0.2500, 0.6500]` | `0.8500` `[0.7000, 1.0000]` | `0.6167` `[0.4417, 0.7833]` | `0.7000` (`7/10`) `[0.4000, 1.0000]` | `0.0000` (`0/20`) `[0.0000, 0.0000]` |
+| DEV v1 (history, `thr=0.14`, 28q) | `0.5238` `[0.3333, 0.7143]` | `0.8571` `[0.7143, 1.0000]` | `0.6825` `[0.5238, 0.8333]` | `0.4286` (`3/7`) `[0.1582, 0.7495]` | `0.0000` (`0/21`) `[0.0000, 0.1546]` |
+| DEV v2 (`thr=0.38`, 28q) | `0.5238` `[0.3333, 0.7143]` | `0.8571` `[0.7143, 1.0000]` | `0.6825` `[0.5238, 0.8333]` | `0.7143` (`5/7`) `[0.3589, 0.9178]` | `0.0476` (`1/21`) `[0.0085, 0.2267]` |
+| `hard_final` v2 (`thr=0.38`, 30q, evaluated ONCE) | `0.4500` `[0.2500, 0.6500]` | `0.8500` `[0.7000, 1.0000]` | `0.6167` `[0.4417, 0.7833]` | `0.7000` (`7/10`) `[0.3968, 0.8922]` | `0.0000` (`0/20`) `[0.0000, 0.1611]` |
 
 ## Limitations
 
